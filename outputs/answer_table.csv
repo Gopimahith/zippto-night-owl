@@ -1,0 +1,28 @@
+﻿Question number,Business question,Final answer,SQL/Python query,Explanation
+1,How many delivered orders are there after cleaning (all 16 weeks)?,"316,981 orders",SELECT count(*) AS delivered_orders FROM orders,"Raw rows minus duplicates, test orders, refund rows and cancelled orders."
+2,"Net GMV (GMV minus refunds) by city since launch, ranked","1. Bengaluru ₹32,123,771.74; 2. Mumbai ₹29,164,027.49; 3. Gurugram ₹17,017,372.66; 4. Hyderabad ₹16,815,852.52","SELECT rank() OVER (ORDER BY sum(gmv - refund_gmv) DESC) AS rnk, city, sum(gmv - refund_gmv) AS net_gmv
+FROM orders WHERE since_launch GROUP BY city ORDER BY rnk","GMV minus refunds, with each refund attributed to its parent order's city and time."
+3,Share of orders since launch that are night orders (%),16.89%,SELECT 100.0 * count(*) FILTER (is_night) / count(*) AS night_share_pct FROM orders WHERE since_launch,"Denominator: all 173,726 delivered orders since launch; 29,343 are night."
+4,Average order value (GMV) of night and day orders since launch,Night ₹475.08; Day ₹575.30,"SELECT avg(gmv) FILTER (is_night) AS night, avg(gmv) FILTER (NOT is_night) AS day FROM orders WHERE since_launch","Mean GMV before discounts. Denominators: 29,343 night and 144,383 day orders."
+5,On-time % for night and day orders since launch,Night 80.31%; Day 66.58%,"SELECT 100.0 * avg(on_time::INT) FILTER (is_night) AS night, 100.0 * avg(on_time::INT) FILTER (NOT is_night) AS day
+FROM orders WHERE since_launch","delivered_minutes <= promised_minutes. Note the promise is 15 minutes at night and 10 by day, so the two rates are not like for like."
+6,Contribution margin per order for night and day orders since launch,Night -₹21.52; Day ₹97.17,"SELECT (sum(cm1) FILTER (is_night) - (SELECT sum(store_cost) FROM store_nights)) / count(*) FILTER (is_night) AS night,
+       avg(cm1) FILTER (NOT is_night) AS day
+FROM order_margin WHERE since_launch","22% x (GMV - discount) + delivery fee - rider - packaging - night store cost. Store cost: 16 stores x 56 nights = 896 store-nights at ₹2,300, of which 0 had no orders. As the cost sheet defines it, before refunds; refund sensitivities are in the report."
+7,Which city has the most negative contribution margin per night order?,Hyderabad (-₹52.14 per night order). Gurugram -₹50.65; Mumbai -₹9.41; Bengaluru -₹1.77,"SELECT o.city, (o.cm1 - s.store_cost) / o.n AS cm_per_night_order
+FROM (SELECT city, sum(cm1) AS cm1, count(*) AS n FROM order_margin WHERE since_launch AND is_night GROUP BY city) o
+JOIN (SELECT city, sum(store_cost) AS store_cost FROM store_nights GROUP BY city) s USING (city)
+ORDER BY cm_per_night_order",Same margin by city; each city carries the full cost of its own store-nights.
+8,Night repeat rate: % of night customers with 2 or more night orders,85.72%,"SELECT 100.0 * count(*) FILTER (n >= 2) / count(*) AS repeat_pct, count(*) FILTER (n >= 2) AS repeaters, count(*) AS night_customers
+FROM (SELECT customer_id, count(*) AS n FROM orders WHERE since_launch AND is_night GROUP BY customer_id)","Denominator: 8,968 customers with at least one delivered night order since launch."
+9,Refund rate (refunded GMV as % of GMV) for night and day orders since launch,Night 2.72%; Day 1.81%,"SELECT 100.0 * sum(refund_gmv) FILTER (is_night) / sum(gmv) FILTER (is_night) AS night,
+       100.0 * sum(refund_gmv) FILTER (NOT is_night) / sum(gmv) FILTER (NOT is_night) AS day
+FROM orders WHERE since_launch",Refunds follow the parent order's time. Using the refund row's own timestamp (always order + 6h) would wrongly give a much higher night rate.
+10,How many duplicate order rows were removed?,"3,702 rows",SELECT count(*) - count(DISTINCT order_id) AS duplicate_rows FROM raw_orders,"Raw rows minus distinct order_id. Includes duplicated refund, cancelled and test rows."
+11,How many raw rows have timestamps in UTC?,"102,224 rows",SELECT count(*) AS utc_rows FROM raw_orders WHERE created_at LIKE '%Z',created_at ends in 'Z' (exactly the legacy_pos rows). Counted on raw rows before de-duplication.
+12,"Night orders per assigned user, free delivery vs control since launch, and % lift",Free delivery 0.7467; Control 0.6501; Lift +14.85%,"WITH n AS (SELECT customer_id, count(*) AS n FROM orders WHERE since_launch AND is_night GROUP BY customer_id),
+     g AS (SELECT u.experiment_group, count(*) AS users, sum(coalesce(n.n, 0)) AS night_orders
+           FROM dim_user u LEFT JOIN n USING (customer_id) GROUP BY 1)
+SELECT f.night_orders / f.users AS free_delivery, c.night_orders / c.users AS control,
+       100.0 * ((f.night_orders / f.users) / (c.night_orders / c.users) - 1) AS lift_pct
+FROM g f JOIN g c ON f.experiment_group = 'free_delivery' AND c.experiment_group = 'control'","Denominator: every assigned user, including the ~79% who never ordered at night (intention to treat)."

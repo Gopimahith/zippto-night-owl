@@ -1,0 +1,17 @@
+﻿check_no,issue,original_rows,affected_rows,cleaning_rule,rows_removed,rows_corrected,rows_after_step,reason
+1,UTC and IST timestamps mixed,340249,102224,Rows ending in 'Z' (all from source_system = legacy_pos) are UTC: add 5h30m. App rows are already IST.,0,102224,340249,"The night window is only 4 hours wide, so a 5.5 hour error moves orders in and out of it."
+2,Night/day misclassified if UTC is ignored,340249,15602,Classify night only after conversion to IST.,0,15602,340249,"Without conversion 8,835 night orders look like day and 6,767 day orders look like night (delivered orders, 16 weeks)."
+3,Inconsistent city spellings,340249,102359,"Trim, lower-case, map aliases (Bombay, Bangalore, BLR, Gurgaon, Hyd, ...) to 4 canonical names.",0,102359,340249,13 raw spellings for 4 cities. Every cleaned city equals the city of its store.
+4,Duplicate order rows,340249,3702,Keep one row per order_id.,3702,0,336547,"Copies agree on every field once city and timezone are standardised. Only 1,133 are exact copies, so comparing raw rows would miss 2,569."
+5,Test orders,340249,917,Drop is_test = True after de-duplication.,900,0,335647,"Customer C_TEST_QA, order ids starting T, GMV of 1. 17 of the raw test rows were already removed as duplicates."
+6,Refunds stored as negative rows,340249,10128,Move each refund onto its parent order (order_id minus '-R') as refund_gmv; do not count it as an order.,10005,0,325642,"Refund rows are linked transactions, not orders. 123 duplicated refund rows were already removed, which avoids double-counting."
+7,Refund timestamp is not the order timestamp,340249,4303,"Classify a refund as night/day, and pre/post launch, by its parent order.",0,4303,325642,"Every refund is stamped exactly 6 hours after its order, so an 18:00-22:00 order's refund looks like a night refund."
+8,Cancelled orders,340249,8793,Exclude from delivered-order metrics.,8661,0,316981,The questions are defined on delivered orders. No minutes or delivery are recorded for them.
+9,Missing values: delivered_minutes,340249,18921,Leave as missing.,0,0,316981,"Missing only on cancelled and refund rows, where it is expected. No delivered order lacks it."
+10,Missing values: promo_code,340249,280899,Keep; blank means no promo.,0,0,316981,No blank-promo delivered order carries a discount.
+11,Invalid timestamps,340249,0,Would be excluded; none found.,0,0,316981,All rows parse. Range 2026-08-03 06:00:31 to 2026-11-23 05:03:47 IST.
+12,Inconsistent order statuses,340249,0,Trim and upper-case; none needed changing.,0,0,316981,"Only DELIVERED, CANCELLED and REFUNDED occur."
+13,Orphan customer_id,340249,917,"No extra rule: all are test orders, already removed.",0,0,316981,C_TEST_QA is the only id missing from customers.csv.
+14,Orphan store_id or rider_id,340249,0,None found.,0,0,316981,"Store, rider and customer cities also agree on every clean order."
+15,"Refunds without a delivered parent, or above order value",340249,0,None found.,0,0,316981,Each refund has exactly one delivered parent and is 20% to 100% of its value.
+16,"Night orders from stores not open at night, or before launch",340249,0,None found.,0,0,316981,An independent check that the timezone conversion is right: ignoring UTC would create such orders.

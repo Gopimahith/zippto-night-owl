@@ -1,0 +1,33 @@
+﻿check,passed,detail
+Q1: SQL = pandas = standard library,True,316981
+Q2: SQL = pandas = standard library,True,"{'Bengaluru': 32123771.739999883, 'Mumbai': 29164027.490000006, 'Gurugram': 17017372.659999963, 'Hyderabad': 16815852.520000033}"
+Q3: SQL = pandas = standard library,True,16.890390615106547
+Q4: SQL = pandas = standard library,True,"{'night': 475.07597246361996, 'day': 575.3007707278546}"
+Q5: SQL = pandas = standard library,True,"{'night': 80.31216985311659, 'day': 66.58401612378188}"
+Q6: SQL = pandas = standard library,True,"{'night': -21.521774515216542, 'day': 97.17427785265606}"
+Q7: SQL = pandas = standard library,True,"{'Hyderabad': -52.14308919185932, 'Gurugram': -50.65469589616342, 'Mumbai': -9.40840082469627, 'Bengaluru': -1.769187964250224}"
+Q8: SQL = pandas = standard library,True,85.71587867975022
+Q9: SQL = pandas = standard library,True,"{'night': 2.7187524107068235, 'day': 1.8103980846462986}"
+Q10: SQL = pandas = standard library,True,3702
+Q11: SQL = pandas = standard library,True,102224
+Q12: SQL = pandas = standard library,True,"{'free_delivery': 0.74670584889563, 'control': 0.6501291742416994, 'lift_pct': 14.854997818945147}"
+Row flow reconciles (raw = dup + test + refund + cancelled + delivered),True,"340249 raw, 316981 delivered"
+Midnight boundary: 18:30-22:30 UTC is night in IST,True,"['23:59:59', '00:00:00', '03:59:59', '04:00:00']"
+Duplicate copies agree on time after IST conversion,True,proves 'Z' really means UTC
+No night orders before launch or from stores closed at night,True,
+Store-night grid = 16 stores x 56 nights,True,896
+Allocated + unallocated store cost = full cost pool,True,"₹2,060,800"
+Order-level margins equal SQL margins,True,
+Refunds are not double counted,True,
+Experiment conversion: SQL = pandas,True,
+Experiment repeat_itt: SQL = pandas,True,
+Experiment night_orders: SQL = pandas,True,
+Experiment day_orders: SQL = pandas,True,
+Experiment night_cm1: SQL = pandas,True,
+Experiment total_cm1: SQL = pandas,True,
+Experiment denominators = all assigned users,True,"{'control': 20902, 'free_delivery': 21098}"
+Weekly lift: SQL = pandas,True,
+Analytic and bootstrap CIs agree (width within 10%),True,width ratios 0.980-1.043
+Permutation test confirms night-order lift,True,"p = 0.0005 (2,000 shuffles; 0.0005 is the minimum possible)"
+A/A check: orders per user did not differ before launch,True,p = 0.826
+Covariate-adjusted effects lie inside the unadjusted CIs,True,imbalance in tenure / prior activity does not drive results
