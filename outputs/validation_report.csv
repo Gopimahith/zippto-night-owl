@@ -1,13 +1,13 @@
 ﻿check,passed,detail
 Q1: SQL = pandas = standard library,True,316981
-Q2: SQL = pandas = standard library,True,"{'Bengaluru': 32123771.739999883, 'Mumbai': 29164027.490000006, 'Gurugram': 17017372.659999963, 'Hyderabad': 16815852.520000033}"
+Q2: SQL = pandas = standard library,True,"{'Bengaluru': 32123771.739999954, 'Mumbai': 29164027.489999935, 'Gurugram': 17017372.660000004, 'Hyderabad': 16815852.519999996}"
 Q3: SQL = pandas = standard library,True,16.890390615106547
-Q4: SQL = pandas = standard library,True,"{'night': 475.07597246361996, 'day': 575.3007707278546}"
+Q4: SQL = pandas = standard library,True,"{'night': 475.07597246362064, 'day': 575.3007707278522}"
 Q5: SQL = pandas = standard library,True,"{'night': 80.31216985311659, 'day': 66.58401612378188}"
-Q6: SQL = pandas = standard library,True,"{'night': -21.521774515216542, 'day': 97.17427785265606}"
-Q7: SQL = pandas = standard library,True,"{'Hyderabad': -52.14308919185932, 'Gurugram': -50.65469589616342, 'Mumbai': -9.40840082469627, 'Bengaluru': -1.769187964250224}"
+Q6: SQL = pandas = standard library,True,"{'night': -21.52177451521667, 'day': 97.17427785265558}"
+Q7: SQL = pandas = standard library,True,"{'Hyderabad': -52.14308919185933, 'Gurugram': -50.65469589616343, 'Mumbai': -9.408400824696232, 'Bengaluru': -1.7691879642502009}"
 Q8: SQL = pandas = standard library,True,85.71587867975022
-Q9: SQL = pandas = standard library,True,"{'night': 2.7187524107068235, 'day': 1.8103980846462986}"
+Q9: SQL = pandas = standard library,True,"{'night': 2.7187524107068195, 'day': 1.8103980846463066}"
 Q10: SQL = pandas = standard library,True,3702
 Q11: SQL = pandas = standard library,True,102224
 Q12: SQL = pandas = standard library,True,"{'free_delivery': 0.74670584889563, 'control': 0.6501291742416994, 'lift_pct': 14.854997818945147}"
@@ -31,3 +31,4 @@ Analytic and bootstrap CIs agree (width within 10%),True,width ratios 0.980-1.04
 Permutation test confirms night-order lift,True,"p = 0.0005 (2,000 shuffles; 0.0005 is the minimum possible)"
 A/A check: orders per user did not differ before launch,True,p = 0.826
 Covariate-adjusted effects lie inside the unadjusted CIs,True,imbalance in tenure / prior activity does not drive results
+Plan value: simulator = city scenarios = night P&L,True,"₹-631,513 today, ₹147,171 under the plan"

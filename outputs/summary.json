@@ -321,6 +321,21 @@
    "p_value": 0.006998084264651048
   }
  },
+ "plan": {
+  "today": -631513.4296,
+  "fee_gain": 263484.51331272215,
+  "store_gain": 515200.0,
+  "plan": 147171.08371272212,
+  "ci_low": 90943.74246129085,
+  "ci_high": 203398.42496415338,
+  "plan_after_refunds": 69178.64290235916,
+  "pause_instead": 69344.45780483959,
+  "orders_must_keep_pct": {
+   "Gurugram": 89.22827509816625,
+   "Hyderabad": 84.64526339101927
+  }
+ },
+ "loss_per_extra_night_order": 129.19668984894957,
  "trend": {
   "slope_diff": -0.0033746596603886126,
   "slope_ci": [
