@@ -1,0 +1,11 @@
+﻿check,free_delivery,control,test,p_value
+Users per group (expect 50/50),21098.0,20902.0,chi-square SRM,0.33887923920748797
+Users missing a group / in both groups,0.0,0.0,integrity (count),
+Share of users in Bengaluru (%),34.38714570101431,34.0589417280643,"chi-square, all cities",0.4924894781041237
+Share of users in Mumbai (%),30.273011659872974,29.920581762510764,"chi-square, all cities",0.4924894781041237
+Share of users in Gurugram (%),17.67466110531804,18.170509999043155,"chi-square, all cities",0.4924894781041237
+Share of users in Hyderabad (%),17.665181533794673,17.849966510381783,"chi-square, all cities",0.4924894781041237
+"Orders per user, 8 weeks before launch",3.40757417764717,3.4141230504257964,Welch t,0.8256813902954211
+GMV per user before launch (₹),1961.7794449710875,1972.910631996938,Welch t,0.5337231001392787
+Days since signup at launch,253.61716750402883,256.56879724428285,Welch t,0.008847049709197698
+Active before launch (%),86.81865579675798,85.76691225720026,two-proportion z,0.0017256125093098923
