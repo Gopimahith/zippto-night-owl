@@ -3,6 +3,7 @@
 Models are chosen on validation folds that end before the final holdout, then scored once on the holdout.
 Only 56 nights of history exist, so candidates are deliberately simple.
 """
+
 import warnings
 
 import numpy as np
@@ -38,12 +39,13 @@ def _glm(dow, trend, damp=False):
             warnings.simplefilter("ignore")
             r = sm.GLM(y, _design(y.index, dow, trend, damp), family=sm.families.Poisson()).fit(scale="X2")
         return r, _design(future, dow, trend, damp)
+
     return fit
 
 
 def _point(name, y, future):
     if name == "Seasonal naive (last week)":
-        return np.tile(y.iloc[-7:].to_numpy(float), len(future) // 7 + 1)[:len(future)]
+        return np.tile(y.iloc[-7:].to_numpy(float), len(future) // 7 + 1)[: len(future)]
     if name == "Mean of last 14 nights":
         return np.full(len(future), y.iloc[-14:].mean())
     r, X = MODELS[name](y, future)
@@ -51,10 +53,14 @@ def _point(name, y, future):
 
 
 MODELS = {
-    "Seasonal naive (last week)": None, "Mean of last 14 nights": None,
-    "Poisson: level": _glm(False, False), "Poisson: level + weekday": _glm(True, False),
-    "Poisson: trend": _glm(False, True), "Poisson: trend + weekday": _glm(True, True),
-    "Poisson: damped trend": _glm(False, True, True), "Poisson: damped trend + weekday": _glm(True, True, True),
+    "Seasonal naive (last week)": None,
+    "Mean of last 14 nights": None,
+    "Poisson: level": _glm(False, False),
+    "Poisson: level + weekday": _glm(True, False),
+    "Poisson: trend": _glm(False, True),
+    "Poisson: trend + weekday": _glm(True, True),
+    "Poisson: damped trend": _glm(False, True, True),
+    "Poisson: damped trend + weekday": _glm(True, True, True),
 }
 
 
@@ -63,13 +69,19 @@ def _wape(a, f):
 
 
 def _score(df, train_n, h):
-    fut = df.index[train_n:train_n + h]
-    act = df.iloc[train_n:train_n + h]
+    fut = df.index[train_n : train_n + h]
+    act = df.iloc[train_n : train_n + h]
     rows = []
     for m in MODELS:
         f = np.column_stack([_point(m, df[c].iloc[:train_n], fut) for c in df])
-        rows.append(dict(model=m, city_wape_pct=_wape(act.to_numpy(), f), total_wape_pct=_wape(act.sum(axis=1).to_numpy(), f.sum(axis=1)),
-                         bias_pct=100 * (f.sum() / act.to_numpy().sum() - 1)))
+        rows.append(
+            dict(
+                model=m,
+                city_wape_pct=_wape(act.to_numpy(), f),
+                total_wape_pct=_wape(act.sum(axis=1).to_numpy(), f.sum(axis=1)),
+                bias_pct=100 * (f.sum() / act.to_numpy().sum() - 1),
+            )
+        )
     return pd.DataFrame(rows)
 
 
@@ -116,7 +128,9 @@ def run(orders):
     # 3. interval coverage on the same holdout, and a full 28-night stress test
     fut, s, p = forecast_paths(df, best, n - 14, 14)
     bt = _table(fut, s, p)
-    act = df.assign(**{"All cities": df.sum(axis=1)}).stack().rename("actual").rename_axis(["date", "city"]).reset_index()
+    act = (
+        df.assign(**{"All cities": df.sum(axis=1)}).stack().rename("actual").rename_axis(["date", "city"]).reset_index()
+    )
     bt = bt.merge(act, on=["date", "city"])
     cov95 = 100 * ((bt["actual"] >= bt["lo95"]) & (bt["actual"] <= bt["hi95"])).mean()
     cov80 = 100 * ((bt["actual"] >= bt["lo80"]) & (bt["actual"] <= bt["hi80"])).mean()
@@ -127,16 +141,34 @@ def run(orders):
     tot = []
     for c in p:
         q = np.percentile(s[c].sum(axis=1), [2.5, 97.5])
-        tot.append(dict(city=c, last_28_nights=int(act[(act["city"] == c) & (act["date"] > df.index[-29])]["actual"].sum()),
-                        next_28_nights=p[c].sum(), lo95=q[0], hi95=q[1]))
+        tot.append(
+            dict(
+                city=c,
+                last_28_nights=int(act[(act["city"] == c) & (act["date"] > df.index[-29])]["actual"].sum()),
+                next_28_nights=p[c].sum(),
+                lo95=q[0],
+                hi95=q[1],
+            )
+        )
     wk = df.sum(axis=1)
-    dow = wk.groupby(wk.index.day_name()).mean().reindex(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"])
+    dow = (
+        wk.groupby(wk.index.day_name())
+        .mean()
+        .reindex(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"])
+    )
     r_full = sm.GLM(wk, _design(wk.index, True, True), family=sm.families.Poisson()).fit(scale="X2")
     ft = r_full.f_test(np.eye(8)[2:])
-    meta = dict(model=best, val_wape=float(comp.loc[comp.selected, "val_city_wape_pct"].iloc[0]),
-                holdout_city_wape=float(comp.loc[comp.selected, "holdout_city_wape_pct"].iloc[0]),
-                holdout_total_wape=float(comp.loc[comp.selected, "holdout_total_wape_pct"].iloc[0]),
-                naive_total_wape=float(comp.loc[comp.model.str.startswith("Seasonal"), "holdout_total_wape_pct"].iloc[0]),
-                coverage95=cov95, coverage80=cov80, long_total_wape=float(long["total_wape_pct"]), long_bias=float(long["bias_pct"]),
-                weekday_p=float(ft.pvalue), weekday_mean=dow.round(1).to_dict())
+    meta = dict(
+        model=best,
+        val_wape=float(comp.loc[comp.selected, "val_city_wape_pct"].iloc[0]),
+        holdout_city_wape=float(comp.loc[comp.selected, "holdout_city_wape_pct"].iloc[0]),
+        holdout_total_wape=float(comp.loc[comp.selected, "holdout_total_wape_pct"].iloc[0]),
+        naive_total_wape=float(comp.loc[comp.model.str.startswith("Seasonal"), "holdout_total_wape_pct"].iloc[0]),
+        coverage95=cov95,
+        coverage80=cov80,
+        long_total_wape=float(long["total_wape_pct"]),
+        long_bias=float(long["bias_pct"]),
+        weekday_p=float(ft.pvalue),
+        weekday_mean=dow.round(1).to_dict(),
+    )
     return dict(forecast=fc, backtest=bt, comparison=comp, totals=pd.DataFrame(tot), history=act, meta=meta)

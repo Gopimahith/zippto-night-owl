@@ -1,10 +1,10 @@
 """End-to-end run:  python -m src.pipeline   (add --no-reports to skip the PDFs)."""
+
 import json
 import sys
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
-import pandas as pd
 
 from . import business_metrics as bm
 from . import config as C
@@ -29,7 +29,10 @@ def compute():
     r["weekly"], r["trend"] = xa.weekly_novelty(r["users"])
     r["day_behaviour"], r["segments"] = xa.day_behaviour(r["users"]), xa.segments(r["users"])
     r["night_pnl"] = ue.night_totals(d, grid)
-    r["scenarios"] = ue.city_scenarios(d, grid, r["users"].reset_index()[["customer_id", "city", "experiment_group"]], r["costs"])
+    groups = r["users"].reset_index()[["customer_id", "city", "experiment_group"]]
+    r["scenarios"] = ue.city_scenarios(d, grid, groups, r["costs"])
+    r["policy_base"] = ue.policy_base(d, groups)
+    r["plan"] = ue.plan_value(r["policy_base"], r["scenarios"], grid, r["costs"])
     r["store_sensitivity"] = ue.store_cost_sensitivity(d, grid)
     r["fc"] = fc.run(d)
     return r
@@ -43,24 +46,62 @@ def summary(r):
     s = r["scenarios"]
     keep = s[s["city"].isin(["Bengaluru", "Mumbai"])]
     return dict(
-        answers={str(k): v for k, v in r["py"].items()}, night_pnl=f(r["night_pnl"]),
-        night_cm1_per_order=float(n["cm1"].mean()), night_store_cost_per_order=r["night_pnl"]["store_cost"] / len(n),
-        night_components={c: float(n[c].mean()) for c in ["gmv", "discount", "delivery_fee", "net_revenue", "rider_cost", "packaging_cost", "cm1"]},
-        day_components={c: float(day[c].mean()) for c in ["gmv", "discount", "delivery_fee", "net_revenue", "rider_cost", "packaging_cost", "cm1"]},
-        refund_sensitivity={"night_margin_lost": float(n["cm_refund_margin"].mean()), "night_full_loss": float(n["cm_refund_full"].mean()),
-                            "day_margin_lost": float(day["cm_refund_margin"].mean()), "day_full_loss": float(day["cm_refund_full"].mean())},
+        answers={str(k): v for k, v in r["py"].items()},
+        night_pnl=f(r["night_pnl"]),
+        night_cm1_per_order=float(n["cm1"].mean()),
+        night_store_cost_per_order=r["night_pnl"]["store_cost"] / len(n),
+        night_components={
+            c: float(n[c].mean())
+            for c in ["gmv", "discount", "delivery_fee", "net_revenue", "rider_cost", "packaging_cost", "cm1"]
+        },
+        day_components={
+            c: float(day[c].mean())
+            for c in ["gmv", "discount", "delivery_fee", "net_revenue", "rider_cost", "packaging_cost", "cm1"]
+        },
+        refund_sensitivity={
+            "night_margin_lost": float(n["cm_refund_margin"].mean()),
+            "night_full_loss": float(n["cm_refund_full"].mean()),
+            "day_margin_lost": float(day["cm_refund_margin"].mean()),
+            "day_full_loss": float(day["cm_refund_full"].mean()),
+        },
         discount_fully_funded_night=float((n["cm"] - (1 - r["costs"]["margin"]) * n["discount"]).mean()),
-        break_even_orders_per_store_night=r["costs"]["store_night"] / float(n["cm1"].mean()), orders_per_store_night=len(n) / len(r["grid"]),
+        break_even_orders_per_store_night=r["costs"]["store_night"] / float(n["cm1"].mean()),
+        orders_per_store_night=len(n) / len(r["grid"]),
         break_even_store_cost=float(n["cm1"].sum()) / len(r["grid"]),
-        no_free_total=float(s["total_cm_no_free"].sum()), no_free_ben_mum=float(keep["total_cm_no_free"].sum()),
+        no_free_total=float(s["total_cm_no_free"].sum()),
+        no_free_ben_mum=float(keep["total_cm_no_free"].sum()),
         no_free_ben_mum_after_refunds=float(keep["total_cm_no_free_after_refunds"].sum()),
         naive_night_refund_rate=float(naive_refund_rate(r)),
-        margin_if_net_revenue_were_gmv_less_discount=float((n["gmv"] - n["discount"] - n["rider_cost"] - n["packaging_cost"] - n["store_cost"]).mean()),
-        pre_day_orders=int((~d["since_launch"]).sum()), post_day_orders=len(day),
-        max_orders_in_a_store_night=int(r["grid"]["orders"].max()), no_free_consolidated_total=float(
-            s[~s["city"].isin(["Bengaluru", "Mumbai"])]["total_cm_no_free_half_stores"].sum() + keep["total_cm_no_free"].sum()),
-        experiment={m: {k: float(v) for k, v in x.items() if isinstance(v, (float, np.floating))} for m, x in r["experiment"].set_index("metric").T.items()},
-        adjusted={m: {k: float(v) for k, v in x.items() if isinstance(v, (float, np.floating))} for m, x in r["adjusted"].set_index("metric").T.items()}, trend=r["trend"], forecast=r["fc"]["meta"], raw_rows=len(r["staging"]))
+        margin_if_net_revenue_were_gmv_less_discount=float(
+            (n["gmv"] - n["discount"] - n["rider_cost"] - n["packaging_cost"] - n["store_cost"]).mean()
+        ),
+        pre_day_orders=int((~d["since_launch"]).sum()),
+        post_day_orders=len(day),
+        max_orders_in_a_store_night=int(r["grid"]["orders"].max()),
+        no_free_consolidated_total=float(
+            s[~s["city"].isin(["Bengaluru", "Mumbai"])]["total_cm_no_free_half_stores"].sum()
+            + keep["total_cm_no_free"].sum()
+        ),
+        experiment={
+            m: {k: float(v) for k, v in x.items() if isinstance(v, (float, np.floating))}
+            for m, x in r["experiment"].set_index("metric").T.items()
+        },
+        adjusted={
+            m: {k: float(v) for k, v in x.items() if isinstance(v, (float, np.floating))}
+            for m, x in r["adjusted"].set_index("metric").T.items()
+        },
+        plan=r["plan"],
+        loss_per_extra_night_order=loss_per_extra_order(r),
+        trend=r["trend"],
+        forecast=r["fc"]["meta"],
+        raw_rows=len(r["staging"]),
+    )
+
+
+def loss_per_extra_order(r):
+    """Night contribution given up for each extra night order that free delivery produced."""
+    x = r["experiment"].set_index("metric")["abs_diff"]
+    return float(-x["night_cm1"] / x["night_orders"])
 
 
 def naive_refund_rate(r):
@@ -97,18 +138,25 @@ def write(r, answer_table, checks):
     out(city, "city_profitability.csv")
     out(r["scenarios"], "city_scenarios.csv")
     out(r["store_sensitivity"], "store_cost_sensitivity.csv")
-    for by, name in [("hour", "margin_by_hour.csv"), ("hour_band", "margin_by_hour_band.csv"), (["week", "period"], "margin_by_week.csv"),
-                     (["experiment_group", "period"], "margin_by_group.csv"), (["hour_band", "city"], "margin_by_hour_band_city.csv")]:
+    for by, name in [
+        ("hour", "margin_by_hour.csv"),
+        ("hour_band", "margin_by_hour_band.csv"),
+        (["week", "period"], "margin_by_week.csv"),
+        (["experiment_group", "period"], "margin_by_group.csv"),
+        (["hour_band", "city"], "margin_by_hour_band_city.csv"),
+    ]:
         out(ue.summarise(p, by, None), name)
     out(r["fc"]["forecast"], "forecast.csv")
     out(r["fc"]["backtest"], "forecast_backtest.csv")
     out(r["fc"]["comparison"], "forecast_model_comparison.csv")
     out(r["fc"]["totals"], "forecast_totals.csv")
-    (C.OUTPUTS / "summary.json").write_text(json.dumps(summary(r), indent=1, ensure_ascii=False, default=float), encoding="utf-8")
+    (C.OUTPUTS / "summary.json").write_text(
+        json.dumps(summary(r), indent=1, ensure_ascii=False, default=float), encoding="utf-8"
+    )
 
 
 def main():
-    with ProcessPoolExecutor(1) as pool:                 # the standard-library check runs alongside the pipeline
+    with ProcessPoolExecutor(1) as pool:  # the standard-library check runs alongside the pipeline
         std = pool.submit(va.answers_stdlib)
         r = compute()
         con = bm.connect()
@@ -122,6 +170,7 @@ def main():
         sys.exit("VALIDATION FAILED")
     if "--no-reports" not in sys.argv:
         from . import reports
+
         reports.build(r, table, checks, summary(r))
         print("Reports written to", C.REPORTS)
 
