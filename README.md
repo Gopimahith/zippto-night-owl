@@ -12,6 +12,8 @@ India AI Open, Round 2, Data Analyst (Build).
 | Free delivery loses money | It raised night orders per user by 14.9% (95% CI 10.1% to 19.5%) but cut night contribution by ₹12.48 per user. |
 | No sign of a lasting habit | The lift fell from 32% in the first two weeks to 4% in the last two, while delivery was still free. |
 
+**Live dashboard:** https://gopimahith-zippto-night-owl-dashboardapp-qalmwk.streamlit.app/
+
 **Start here:** [CFO memo](reports/cfo_memo.pdf) (one page) · [Business analysis](reports/business_analysis.pdf) · [Data quality report](reports/data_quality_report.pdf) · [AI judgment](reports/ai_judgment.md) · [Notebook](notebooks/zippto_analysis.ipynb)
 
 ## The 12 answers
@@ -106,6 +108,6 @@ flowchart LR
 3. Log app opens and offer views, so conversion per visitor can be measured.
 4. Add actual costs per store and per refund.
 
-## Publish the dashboard
+## Publish your own copy of the dashboard
 
 On [Streamlit Community Cloud](https://share.streamlit.io), create an app from this repository with `dashboard/app.py` as the main file and Python 3.12 under advanced settings. It needs no secrets. The first load downloads the dataset and runs the analysis; later visits use the cached result.
