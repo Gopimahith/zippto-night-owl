@@ -156,6 +156,7 @@ def write(r, answer_table, checks):
 
 
 def main():
+    C.ensure_raw()  # finish the download first: two processes read the files at once
     with ProcessPoolExecutor(1) as pool:  # the standard-library check runs alongside the pipeline
         std = pool.submit(va.answers_stdlib)
         r = compute()
