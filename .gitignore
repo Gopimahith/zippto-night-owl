@@ -1,0 +1,20 @@
+# The dataset (37 MB, one row per customer order) is downloaded by the code, never committed
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Secrets and editor files
+.env
+.streamlit/secrets.toml
+.vscode/
+.idea/
+.DS_Store
