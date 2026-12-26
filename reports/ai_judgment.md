@@ -28,6 +28,7 @@ The average had hidden this: the free-delivery group had slightly more active cu
 | The working brief given to the AI described net revenue as GMV minus discount. That would show a **profit of ₹329.00** per night order. | Reading `cost_sheet.json`, which says 22% of (GMV minus discount) plus the delivery fee | Used the cost sheet: a **loss of ₹21.52** |
 | The experiment table showed a "+296% lift" in margin per night order, although both groups lose money | Looking at the finished dashboard page | A percentage change from a negative base is now left blank |
 | The README showed two plan figures cut off instead of rounded (₹90,943 for ₹90,944, and ₹263,484 for ₹263,485) | A test that compares the README with the results | Corrected both; the test now runs on every change |
+| The first run on a new computer crashed: a check read the dataset before its download had finished. The AI's own computer already had the files, which hid it. | The first automatic test run on GitHub, which starts with no data | The download now finishes before anything reads the files |
 | Four dashboard pages crashed because a chart helper's argument name clashed | The page tests | Renamed the argument and reran the tests |
 
 ## How the output was checked
