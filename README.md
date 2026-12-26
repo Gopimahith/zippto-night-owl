@@ -2,19 +2,36 @@
 
 India AI Open, Round 2, Data Analyst (Build).
 
+[![Tests](https://github.com/Gopimahith/zippto-night-owl/actions/workflows/tests.yml/badge.svg)](https://github.com/Gopimahith/zippto-night-owl/actions/workflows/tests.yml)
+
 **No. Night Owl lost ₹631,513 in its first eight weeks, or ₹21.52 on every night order. Day orders make ₹97.17 each.**
 
-**Decision: modify it.** End free night delivery, keep Bengaluru, keep Mumbai on a four-week review, and cut Gurugram and Hyderabad from four night stores to two, or pause them.
+**Decision: modify it.** End free night delivery, keep Bengaluru, keep Mumbai on a four-week review, and cut Gurugram and Hyderabad from four night stores to two.
+
+**What that is worth:** about **+₹147,171** over the same eight weeks (95% range from sampling alone ₹90,944 to ₹203,398), or ₹69,179 after lost margin on refunds.
 
 | Why | Evidence |
 |---|---|
 | Too few orders per store | A night order earns ₹48.71 before store cost. Each store costs ₹2,300 a night and gets 32.7 orders. Break-even is about 47. |
-| Free delivery loses money | It raised night orders per user by 14.9% (95% CI 10.1% to 19.5%) but cut night contribution by ₹12.48 per user. |
+| Free delivery loses money | It raised night orders per user by 14.9% (95% CI 10.1% to 19.5%) but cut night contribution by ₹12.48 per user. Each extra order it produced lost ₹129. |
 | No sign of a lasting habit | The lift fell from 32% in the first two weeks to 4% in the last two, while delivery was still free. |
 
 **Live dashboard:** https://gopimahith-zippto-night-owl-dashboardapp-qalmwk.streamlit.app/
 
+![Dashboard overview](docs/dashboard.png)
+
 **Start here:** [CFO memo](reports/cfo_memo.pdf) (one page) · [Business analysis](reports/business_analysis.pdf) · [Data quality report](reports/data_quality_report.pdf) · [AI judgment](reports/ai_judgment.md) · [Notebook](notebooks/zippto_analysis.ipynb)
+
+## What the plan is worth
+
+| Step | Night contribution, 8 weeks | How sure are we? |
+|---|---|---|
+| Today | -₹631,513 | Measured |
+| Charge the ₹25 fee everywhere | +₹263,485 | Based on the randomised control group |
+| Two night stores instead of four in Gurugram and Hyderabad | +₹515,200 | Assumes customers move to the stores that stay open |
+| **Our plan** | **+₹147,171** | |
+
+The store step is the weak point, so it has a limit: Gurugram must keep 89% of its night orders and Hyderabad 85% to break even. If they cannot, pausing both cities still leaves ₹69,344. The dashboard's **Decision simulator** lets you change every one of these assumptions.
 
 ## The 12 answers
 
@@ -45,7 +62,7 @@ python -m venv .venv
 pip install -r requirements.txt
 
 python -m src.pipeline            # rebuilds outputs/ and the PDFs, and stops if any check fails
-pytest -q                         # 38 tests
+pytest -q                         # 42 tests
 streamlit run dashboard/app.py    # dashboard at http://localhost:8501
 ```
 
@@ -61,7 +78,7 @@ flowchart LR
   B --> C[Clean orders: delivered, refunds attached]
   C --> D[Margins and store-nights]
   D --> E[12 answers, experiment, forecast]
-  E --> F[Validation: 32 checks]
+  E --> F[Validation: 33 checks]
   F --> G[CSV outputs, PDFs, dashboard]
 ```
 
@@ -69,10 +86,10 @@ flowchart LR
 |---|---|
 | `src/` | Cleaning, unit economics, answers, experiment, forecast, validation, reports |
 | `sql/` | The same cleaning, margins and answers written separately in DuckDB SQL |
-| `dashboard/` | Streamlit app: 8 pages, with filters for city, date, week, hour, night/day and group |
+| `dashboard/` | Streamlit app: 9 pages, including a decision simulator, with filters for city, date, week, hour, night/day and group |
 | `outputs/` | Every result as CSV |
 | `reports/` | The PDFs and the AI judgment report |
-| `tests/` | Logic, real-data and dashboard tests |
+| `tests/` | Logic, real-data and dashboard tests, run by GitHub Actions on every change |
 | `data/` | [Data dictionary](data/README.md); the data files themselves are not committed |
 
 ## Judge questions
@@ -91,7 +108,7 @@ flowchart LR
 ## Known limits
 
 - The cost sheet does not cover refunds, so the headline leaves them out. Counting them makes nights worse: -₹24.36 to -₹34.44 per order.
-- Halving stores in Gurugram and Hyderabad assumes customers move to the remaining stores. That is untested.
+- Halving stores in Gurugram and Hyderabad assumes customers move to the remaining stores. That is untested, which is why we recommend a four-week trial with a break-even limit.
 - The forecast (13,880 night orders in the next 28 nights, 95% range 13,476 to 14,299) assumes free delivery continues. A plain 14-night average predicts the total about as well.
 - "Ask the data" recognises set question types by keyword. It says so when it does not understand.
 
