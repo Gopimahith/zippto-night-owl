@@ -20,7 +20,9 @@ India AI Open, Round 2, Data Analyst (Build).
 
 ![Dashboard overview](docs/dashboard.png)
 
-**Start here:** [CFO memo](reports/cfo_memo.pdf) (one page) · [Business analysis](reports/business_analysis.pdf) · [Data quality report](reports/data_quality_report.pdf) · [AI judgment](reports/ai_judgment.md) · [Notebook](notebooks/zippto_analysis.ipynb)
+**Start here:** [CFO memo](reports/cfo_memo.pdf) (one page) · [Business analysis](reports/business_analysis.pdf) · [Five-minute presentation](reports/jury_presentation.pptx) · [Jury Q&A](reports/jury_qa.md)
+
+**The detail:** [Experiment report](reports/experiment_report.pdf) · [Store plan report](reports/store_plan_report.pdf) · [Independent validation](reports/independent_validation_report.pdf) · [Data quality report](reports/data_quality_report.pdf) · [AI judgment](reports/ai_judgment.md) · [Notebook](notebooks/zippto_analysis.ipynb) · [Change log](CHANGELOG.md)
 
 ## What the plan is worth
 
@@ -31,7 +33,18 @@ India AI Open, Round 2, Data Analyst (Build).
 | Two night stores instead of four in Gurugram and Hyderabad | +₹515,200 | Assumes customers move to the stores that stay open |
 | **Our plan** | **+₹147,171** | |
 
-The store step is the weak point, so it has a limit: Gurugram must keep 89% of its night orders and Hyderabad 85% to break even. If they cannot, pausing both cities still leaves ₹69,344. The dashboard's **Decision simulator** lets you change every one of these assumptions.
+The store step is the weak point: nobody has tested whether customers would move. So we show the whole range.
+
+| Night orders kept in Gurugram and Hyderabad | 70% | 75% | 80% | 85% | 90% | 95% | 100% |
+|---|---|---|---|---|---|---|---|
+| Night result, all cities | -₹30,737 | -₹1,086 | ₹28,566 | ₹58,217 | ₹87,868 | ₹117,520 | ₹147,171 |
+| After refund margin | -₹101,302 | -₹72,888 | -₹44,475 | -₹16,062 | ₹12,352 | ₹40,765 | ₹69,179 |
+
+Gurugram must keep 89% of its night orders and Hyderabad 85% to break even. Below 87% overall, closing both cities at night is better: that leaves ₹69,344. On-time delivery in those cities may slip from about 80% to 78% as the stores get busier. Longer trips could make it worse, and the data cannot show that.
+
+**Stricter accounting.** The fee may also cost some day orders. That is not proven, but counting it together with lost refund margin gives a loss of ₹36,572. That is still ₹678,321 better than today.
+
+The dashboard's **Decision simulator** lets you change these assumptions.
 
 ## The 12 answers
 
@@ -61,8 +74,9 @@ python -m venv .venv
 .venv\Scripts\activate            # macOS or Linux: source .venv/bin/activate
 pip install -r requirements.txt
 
-python -m src.pipeline            # rebuilds outputs/ and the PDFs, and stops if any check fails
-pytest -q                         # 42 tests
+python -m src.pipeline            # rebuilds outputs/ and reports/, and stops if any check fails
+pytest -q                         # 48 tests
+python checks/independent_check.py # optional: the standalone audit on its own (the pipeline also runs it)
 streamlit run dashboard/app.py    # dashboard at http://localhost:8501
 ```
 
@@ -78,17 +92,20 @@ flowchart LR
   B --> C[Clean orders: delivered, refunds attached]
   C --> D[Margins and store-nights]
   D --> E[12 answers, experiment, forecast]
-  E --> F[Validation: 33 checks]
-  F --> G[CSV outputs, PDFs, dashboard]
+  E --> F[Validation: 35 internal checks]
+  F --> G[CSV outputs, reports, slides, dashboard]
+  A --> H[Standalone audit: 25 checks, no shared code]
+  H --> F
 ```
 
 | Folder | Contents |
 |---|---|
 | `src/` | Cleaning, unit economics, answers, experiment, forecast, validation, reports |
+| `checks/` | A standalone audit that reads the raw files and shares no code with `src/` |
 | `sql/` | The same cleaning, margins and answers written separately in DuckDB SQL |
 | `dashboard/` | Streamlit app: 9 pages, including a decision simulator, with filters for city, date, week, hour, night/day and group |
 | `outputs/` | Every result as CSV |
-| `reports/` | The PDFs and the AI judgment report |
+| `reports/` | The PDFs, the presentation, the jury Q&A and the AI judgment report |
 | `tests/` | Logic, real-data and dashboard tests, run by GitHub Actions on every change |
 | `data/` | [Data dictionary](data/README.md); the data files themselves are not committed |
 
@@ -109,7 +126,8 @@ flowchart LR
 
 - The cost sheet does not cover refunds, so the headline leaves them out. Counting them makes nights worse: -₹24.36 to -₹34.44 per order.
 - Halving stores in Gurugram and Hyderabad assumes customers move to the remaining stores. That is untested, which is why we recommend a four-week trial with a break-even limit.
-- The forecast (13,880 night orders in the next 28 nights, 95% range 13,476 to 14,299) assumes free delivery continues. A plain 14-night average predicts the total about as well.
+- The forecast (13,880 night orders in the next 28 nights, 95% range 13,476 to 14,299) assumes free delivery continues. If everyone paid the fee we would expect about 13,378. A plain 14-night average predicts the total about as well.
+- The same AI wrote the project and its checks. No human check is recorded yet; [outputs/hand_check_sheet.csv](outputs/hand_check_sheet.csv) is ready for one.
 - "Ask the data" recognises set question types by keyword. It says so when it does not understand.
 
 ## Bonus work
@@ -120,7 +138,7 @@ flowchart LR
 
 ## Roadmap
 
-1. Restore the ₹25 fee, and keep a small random group on free delivery to measure what happens when it ends.
+1. Restore the ₹25 fee, and keep a random 20% of customers on free delivery for four weeks to measure what happens when it ends. The [experiment report](reports/experiment_report.pdf) has the full design. This test has not been run.
 2. Run Gurugram and Hyderabad on two night stores each for four weeks.
 3. Log app opens and offer views, so conversion per visitor can be measured.
 4. Add actual costs per store and per refund.
