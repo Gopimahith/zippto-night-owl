@@ -1,0 +1,26 @@
+﻿area,type,claim,found,published,passed
+Duplicates,RECALC,Raw rows minus distinct order IDs,"3,702","3,702",True
+Duplicates,SOURCE,"Copies that disagree on customer, store, rider, status or money",0,0,True
+Timezone,RECALC,Raw rows whose time ends in Z,"102,224","102,224",True
+Timezone,SOURCE,"Of 1,547 orders stored in both UTC and IST, pairs that do not match after converting",0,0,True
+Timezone,SOURCE,"Impossible night orders (before launch, or at a store closed at night) after converting",0,0,True
+Timezone,SOURCE,"The same count if UTC were ignored: many, so the rule matters","4,868",,True
+Timezone,RECALC,Delivered orders after cleaning,"316,981","316,981",True
+Refunds,SOURCE,Refunds with no delivered parent order,0,0,True
+Refunds,SOURCE,"Of 10,005 refunds, rows not stamped exactly six hours after the order",0,0,True
+Refunds,SOURCE,Refunds larger than the order they belong to,0,0,True
+Revenue,RECALC,"Net GMV, Bengaluru (city taken from the store, not the typed name)","32,123,771.74","32,123,771.74",True
+Revenue,RECALC,"Net GMV, Mumbai (city taken from the store, not the typed name)","29,164,027.49","29,164,027.49",True
+Revenue,RECALC,"Net GMV, Gurugram (city taken from the store, not the typed name)","17,017,372.66","17,017,372.66",True
+Revenue,RECALC,"Net GMV, Hyderabad (city taken from the store, not the typed name)","16,815,852.52","16,815,852.52",True
+Refunds,RECALC,"Refund rate, night (%)",2.7188,2.7188,True
+Refunds,RECALC,"Refund rate, day (%)",1.8104,1.8104,True
+Margin,RECALC,Night margin before store cost (₹),"1,429,286.5704","1,429,286.5704",True
+Margin,RECALC,Day margin per order (₹),97.1743,97.1743,True
+Store cost,RECALC,16 stores x 56 calendar nights x ₹2300.0 (₹),"2,060,800","2,060,800",True
+Store cost,SOURCE,Store-nights with no order (each would still be charged),0,0,True
+Store cost,RECALC,Cost shared out order by order adds back to the full bill (₹),"2,060,800","2,060,800",True
+Margin,RECALC,Night margin per order after store cost (₹),-21.5218,-21.5218,True
+Experiment,RECALC,"Night orders per assigned user, free delivery",0.7467,0.7467,True
+Experiment,RECALC,"Night orders per assigned user, control",0.6501,0.6501,True
+Experiment,SOURCE,Free group always paid ₹0 at night and control always paid ₹25,yes,,True

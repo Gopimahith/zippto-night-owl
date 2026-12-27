@@ -1,0 +1,9 @@
+﻿order_id,raw created_at,raw city,store_id,gmv,discount,delivery_fee,expected IST time,expected period,expected city,expected refund,rider cost that hour,orders at that store that night,expected margin,my margin,checked by
+O0165439,2026-10-01T18:39:00Z,Gurgaon,SGUR01,629.01,0.0,0.0,2026-10-02 00:09:00,night,Gurugram,0,58.0,27,-11.80,,
+O0165436,2026-09-30 00:58:27,Bengaluru,SBEN01,291.07,0.0,0.0,2026-09-30 00:58:27,night,Bengaluru,0,58.0,55,-42.78,,
+O0165463,2026-09-30 01:05:34,Hyd,SHYD03,273.44,41.02,0.0,2026-09-30 01:05:34,night,Hyderabad,87.5,58.0,29,-93.18,,
+O0165730,2026-09-30 01:05:12,Bengaluru,SBEN02,619.23,0.0,0.0,2026-09-30 01:05:12,night,Bengaluru,0,58.0,66,36.38,,
+O0165445,2026-10-01 00:15:00,BLR,SBEN00,415.19,62.28,0.0,2026-10-01 00:15:00,night,Bengaluru,0,58.0,41,-43.46,,
+O0165438,2026-09-30 03:44:11,Hyderabad,SHYD01,184.3,0.0,25.0,2026-09-30 03:44:11,night,Hyderabad,0,58.0,32,-71.33,,
+O0146980,2026-09-29T15:52:39Z,Bombay,SMUM06,326.44,0.0,15.0,2026-09-29 21:22:39,day,Mumbai,0,34.0,,45.82,,
+O0147003,2026-10-03T09:03:54Z,hyderabad ,SHYD06,637.72,75.0,15.0,2026-10-03 14:33:54,day,Hyderabad,133.92,34.0,,97.80,,

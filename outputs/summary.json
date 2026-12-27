@@ -376,5 +376,55 @@
    "Sunday": 526.1
   }
  },
+ "forecast_if_fee_charged": {
+  "orders": 13378.498380903413,
+  "low": 13041.240191386327,
+  "high": 13715.7565704205,
+  "change_pct": -3.611813111044826
+ },
+ "retention_limits": {
+  "beats_pausing_pct": 86.8763690350774,
+  "programme_zero_pct": 75.18305632779752,
+  "beats_four_stores_pct": 13.123630964922599
+ },
+ "possible_day_loss": {
+  "users": 21098,
+  "value": -105750.70414306747,
+  "low": -234049.5316316066,
+  "high": 22548.1233454717,
+  "p": 0.10619852061643004,
+  "p_adjusted": 0.03189146379224463
+ },
+ "refund_margin_lost_per_night_order": {
+  "per_order": 2.841550679889582,
+  "low": 2.647374902960181,
+  "high": 3.035726456818983
+ },
+ "on_time_vs_load": {
+  "slope": -0.08041880580473948,
+  "slope_low": -0.1569437619439167,
+  "slope_high": -0.0038938496655622525,
+  "p": 0.039427840822805496,
+  "by_city": {
+   "Bengaluru": 80.25819265143991,
+   "Gurugram": 79.91983202901316,
+   "Hyderabad": 80.08298755186722,
+   "Mumbai": 80.73108213529477
+  },
+  "by_group": {
+   "control": 80.2560894841416,
+   "free_delivery": 80.36054335406881
+  }
+ },
+ "followup": {
+  "free_users": 8400,
+  "paid_users": 33600,
+  "habit_detectable_pct": 8.02274406609374,
+  "habit_users": [
+   16878,
+   16722
+  ],
+  "cost_of_free_group": 61139.2112131153
+ },
  "raw_rows": 340249
 }

@@ -1,0 +1,7 @@
+﻿view,status,today,plan,improvement
+Cost sheet (headline),Follows the cost sheet,-631513.4296,147171.08371272212,778684.5133127221
+Refunds: 22% margin lost,Sensitivity,-714893.0512,69178.64290235915,784071.6941023591
+Refunds: goods written off,Sensitivity,-1010511.7096,-207340.0108798368,803171.6987201632
+Possible loss of day orders,"Sensitivity, not proven",-631513.4296,41420.379569654644,672933.8091696547
+Refund margin and day orders together,"Sensitivity, not proven",-714893.0512,-36572.061240708324,678320.9899592916
+"Both, and only 70% of orders kept","Sensitivity, not proven",-714893.0512,-207052.6100090813,507840.4411909187
