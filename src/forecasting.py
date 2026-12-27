@@ -113,6 +113,46 @@ def _table(fut, s, p):
     return pd.concat(out, ignore_index=True)
 
 
+def city_errors(df, model, train_n, h, bt):
+    """Holdout error per city: the chosen model beside the two simple baselines, and how often its 95% range held."""
+    fut, rows = df.index[train_n : train_n + h], []
+    for c in [*df.columns, "All cities"]:
+        y = df.sum(axis=1) if c == "All cities" else df[c]
+        act = y.iloc[train_n : train_n + h].to_numpy(float)
+        point = lambda m: (
+            sum(_point(m, df[i].iloc[:train_n], fut) for i in df)
+            if c == "All cities"
+            else _point(m, y.iloc[:train_n], fut)
+        )
+        b = bt[bt["city"] == c]
+        rows.append(
+            dict(
+                city=c,
+                model_wape_pct=_wape(act, point(model)),
+                average_14_nights_wape_pct=_wape(act, point("Mean of last 14 nights")),
+                last_week_wape_pct=_wape(act, point("Seasonal naive (last week)")),
+                bias_pct=100 * (point(model).sum() / act.sum() - 1),
+                inside_95_range_pct=100 * b["actual"].between(b["lo95"], b["hi95"]).mean(),
+            )
+        )
+    return pd.DataFrame(rows)
+
+
+def with_fee(totals, u):
+    """The same forecast if everyone paid the fee: scaled by control's orders over the last 28 nights.
+
+    u: one row per user with experiment_group and night_orders (last 28 nights).
+    """
+    t, k = (u.loc[u["experiment_group"] == g, "night_orders"] for g in ("free_delivery", "control"))
+    share, gap = len(t) / len(u), t.mean() - k.mean()
+    half = 1.96 * np.sqrt(t.var(ddof=1) / len(t) + k.var(ddof=1) / len(k))
+    base = float(totals.set_index("city").loc["All cities", "next_28_nights"])
+    scale = lambda g: base * (1 - share * g / u["night_orders"].mean())
+    return dict(
+        orders=scale(gap), low=scale(gap + half), high=scale(gap - half), change_pct=100 * (scale(gap) / base - 1)
+    )
+
+
 def run(orders):
     df = daily_night(orders)
     n = len(df)
@@ -134,6 +174,7 @@ def run(orders):
     bt = bt.merge(act, on=["date", "city"])
     cov95 = 100 * ((bt["actual"] >= bt["lo95"]) & (bt["actual"] <= bt["hi95"])).mean()
     cov80 = 100 * ((bt["actual"] >= bt["lo80"]) & (bt["actual"] <= bt["hi80"])).mean()
+    by_city = city_errors(df, best, n - 14, 14, bt)
     long = _score(df, n - 28, 28).set_index("model").loc[best]
     # 4. refit on everything, forecast 28 nights
     fut, s, p = forecast_paths(df, best, n, HORIZON)
@@ -171,4 +212,6 @@ def run(orders):
         weekday_p=float(ft.pvalue),
         weekday_mean=dow.round(1).to_dict(),
     )
-    return dict(forecast=fc, backtest=bt, comparison=comp, totals=pd.DataFrame(tot), history=act, meta=meta)
+    return dict(
+        forecast=fc, backtest=bt, comparison=comp, totals=pd.DataFrame(tot), history=act, meta=meta, city_errors=by_city
+    )

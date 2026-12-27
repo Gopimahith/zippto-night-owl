@@ -1,4 +1,7 @@
-"""Independent checks. The third implementation below uses only the Python standard library."""
+"""Internal checks run inside the pipeline. The third implementation below uses only the Python standard library.
+
+These share this package and its author. The standalone audit is checks/independent_check.py.
+"""
 
 import csv
 import json
@@ -208,6 +211,20 @@ def run_checks(r, con, std=None):
         "Plan value: simulator = city scenarios = night P&L",
         ok,
         f"₹{v['today']:,.0f} today, ₹{v['plan']:,.0f} under the plan",
+    )
+    q = bm.parse_queries(C.SQL / "store_plan.sql")
+    z, k = con.execute(q["retention"]).df(), r["store_plan"]["retention"].sort_values(["kept_pct", "city"])
+    add(
+        "Store plan at 70% to 100% retention: SQL = pandas",
+        all(np.allclose(z[c].to_numpy(float), k[c].to_numpy(float)) for c in ["orders", "lost_orders", "profit"]),
+        f"{len(z)} city results",
+    )
+    z, k = con.execute(q["on_time_by_load"]).df(), r["store_plan"]["quality"]["by_load"]
+    m, j = con.execute(q["store_mixing"]).df(), r["store_plan"]["mixing"].sort_values("city")
+    c = "used_2plus_stores_4plus_pct"
+    add(
+        "On-time by store load and store mixing: SQL = pandas",
+        np.allclose(z["on_time_pct"].to_numpy(float), k["on_time_pct"]) and np.allclose(m[c].to_numpy(float), j[c]),
     )
     return pd.DataFrame(rows)
 

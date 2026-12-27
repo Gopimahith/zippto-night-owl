@@ -1,6 +1,7 @@
 """End-to-end run:  python -m src.pipeline   (add --no-reports to skip the PDFs)."""
 
 import json
+import subprocess
 import sys
 from concurrent.futures import ProcessPoolExecutor
 
@@ -10,7 +11,9 @@ from . import business_metrics as bm
 from . import config as C
 from . import data_cleaning as dc
 from . import experiment_analysis as xa
+from . import followup as fu
 from . import forecasting as fc
+from . import store_plan as sp
 from . import unit_economics as ue
 from . import validation as va
 
@@ -34,7 +37,10 @@ def compute():
     r["policy_base"] = ue.policy_base(d, groups)
     r["plan"] = ue.plan_value(r["policy_base"], r["scenarios"], grid, r["costs"])
     r["store_sensitivity"] = ue.store_cost_sensitivity(d, grid)
+    r["store_plan"] = sp.run(r)
+    r["followup"] = fu.design(d, r["users"])
     r["fc"] = fc.run(d)
+    r["fc"]["fee"] = fc.with_fee(r["fc"]["totals"], fu.last_weeks(d, r["users"]))
     return r
 
 
@@ -94,6 +100,12 @@ def summary(r):
         loss_per_extra_night_order=loss_per_extra_order(r),
         trend=r["trend"],
         forecast=r["fc"]["meta"],
+        forecast_if_fee_charged=f(r["fc"]["fee"]),
+        retention_limits=f(r["store_plan"]["limits"]),
+        possible_day_loss=f(r["store_plan"]["day"]),
+        refund_margin_lost_per_night_order=f(r["store_plan"]["refund"]),
+        on_time_vs_load={k: v for k, v in r["store_plan"]["quality"].items() if k != "by_load"},
+        followup={k: v for k, v in r["followup"].items() if k != "table"},
         raw_rows=len(r["staging"]),
     )
 
@@ -150,6 +162,13 @@ def write(r, answer_table, checks):
     out(r["fc"]["backtest"], "forecast_backtest.csv")
     out(r["fc"]["comparison"], "forecast_model_comparison.csv")
     out(r["fc"]["totals"], "forecast_totals.csv")
+    out(r["fc"]["city_errors"], "forecast_city_errors.csv")
+    out(r["store_plan"]["retention"], "store_plan_retention.csv")
+    out(r["store_plan"]["totals"], "store_plan_totals.csv")
+    out(r["store_plan"]["views"], "plan_under_stricter_accounting.csv")
+    out(r["store_plan"]["quality"]["by_load"], "on_time_by_store_load.csv")
+    out(r["store_plan"]["mixing"], "customers_using_several_stores.csv")
+    out(r["followup"]["table"], "followup_test_sizes.csv")
     (C.OUTPUTS / "summary.json").write_text(
         json.dumps(summary(r), indent=1, ensure_ascii=False, default=float), encoding="utf-8"
     )
@@ -169,10 +188,16 @@ def main():
     print(checks.to_string(index=False, max_colwidth=90))
     if not checks["passed"].all():
         sys.exit("VALIDATION FAILED")
+    # the standalone audit shares no code with this package, so it runs as its own program
+    if subprocess.run([sys.executable, str(C.ROOT / "checks" / "independent_check.py")]).returncode:
+        sys.exit("INDEPENDENT CHECK FAILED")
     if "--no-reports" not in sys.argv:
-        from . import reports
+        from . import extra_reports, jury, reports
 
-        reports.build(r, table, checks, summary(r))
+        s = summary(r)
+        reports.build(r, table, checks, s)
+        extra_reports.build(r, checks)
+        jury.build(r, checks, s)
         print("Reports written to", C.REPORTS)
 
 

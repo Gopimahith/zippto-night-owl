@@ -1,4 +1,4 @@
-"""Builds the three PDFs. Every figure comes from the pipeline results, so reports cannot drift from the numbers."""
+"""Builds the CFO memo, data quality report and business analysis. Every figure comes from the pipeline results, so reports cannot drift from the numbers."""
 
 import io
 from pathlib import Path
@@ -185,6 +185,8 @@ def cfo_memo(r, S_):
     n, cm, cv = x.loc["night_orders"], x.loc["night_cm1"], x.loc["conversion"]
     loss_gh = (c.loc["Gurugram", "total_cm_now"] + c.loc["Hyderabad", "total_cm_now"]) / p["cm"]
     be, v = S_["break_even_orders_per_store_night"], r["plan"]
+    lim, day = r["store_plan"]["limits"], r["store_plan"]["day"]
+    both = r["store_plan"]["views"].set_index("view").loc["Refund margin and day orders together"]
     must, fee_be = v["orders_must_keep_pct"], c["break_even_orders_no_free"]
     plan = ue.simulate(r["policy_base"], r["grid"], r["costs"], stores=ue.PLAN_STORES).set_index("city")["cm"]
     P = lambda txt, st="p": Paragraph(txt, S[st])
@@ -258,7 +260,7 @@ def cfo_memo(r, S_):
         fig(lambda ax: plan_chart(ax, v), 176, 45),
         P(
             f"The fee step rests on the randomised test. The store step rests on customers moving to the stores that stay open, which is untested: on two stores, Gurugram must keep {must['Gurugram']:.0f}% of its night orders and Hyderabad "
-            f"{must['Hyderabad']:.0f}% to break even. If they cannot, pausing both still leaves {inr(v['pause_instead'], 0)}. The plan's 95% range from sampling alone is {inr(v['ci_low'], 0)} to {inr(v['ci_high'], 0)}; "
+            f"{must['Hyderabad']:.0f}% to break even. Below {lim['beats_pausing_pct']:.0f}% overall, pausing both is better and still leaves {inr(v['pause_instead'], 0)}. The plan's 95% range from sampling alone is {inr(v['ci_low'], 0)} to {inr(v['ci_high'], 0)}; "
             f"after lost margin on refunds it makes {inr(v['plan_after_refunds'], 0)}."
         ),
         P("City performance and action", "h"),
@@ -273,11 +275,12 @@ def cfo_memo(r, S_):
         P(
             f"<b>Refunds:</b> the cost sheet does not include them. Counting the lost margin on refunded goods, nights make {inr(S_['refund_sensitivity']['night_margin_lost'])} per order; if refunded goods are written off, "
             f"{inr(S_['refund_sensitivity']['night_full_loss'])}. <b>Habit:</b> free delivery was never switched off, so we could not observe behaviour after it ends. "
-            f"<b>Day spillover:</b> a small gain in day contribution is possible ({inr(r['adjusted'].set_index('metric').loc['day_cm1', 'adjusted_diff'])} per user after adjustment), but is not proven and is smaller than the night loss."
+            f"<b>Day orders:</b> the fee may cost about {inr(-day['value'], 0)} of day contribution. That is not proven (p = {day['p']:.2f}, or {day['p_adjusted']:.2f} after adjustment). With that and lost refund margin, the plan would lose {inr(-both.plan, 0)}, still {inr(both.improvement, 0)} better than today. "
+            "<b>Service:</b> on-time delivery may slip when stores close, because trips get longer. The data cannot show this."
         ),
         P("Next steps and conditions", "h"),
         P(
-            "<b>Now:</b> restore the ₹25 night fee for all users, and keep a small random group on free delivery to measure what happens when it ends. <b>Within 4 weeks:</b> run Gurugram and Hyderabad on two night stores each and track orders per store. "
+            "<b>Now:</b> restore the ₹25 night fee, keeping a random 20% of users on free delivery to measure what happens when it ends. <b>Within 4 weeks:</b> run Gurugram and Hyderabad on two night stores each and track orders per store and on-time delivery. "
             f"<b>Expand a city</b> only if it holds at least {fee_be.max():.0f} orders per store-night (the highest city break-even with the fee) for 4 weeks, with margin still positive after refunds. "
             "<b>Pause a city</b> if it stays below that level after consolidation for 4 weeks."
         ),
@@ -541,9 +544,21 @@ def business_analysis(r, answers, checks, S_):
                 fig(fc_chart, 170, 52),
                 table(S, fct, [45, 35, 35, 45]),
                 Spacer(1, 4),
+                table(
+                    S,
+                    [["Holdout error (WAPE)", "Model", "14-night average", "Repeat last week", "Inside 95% range"]]
+                    + [
+                        [z.city]
+                        + [f"{v:.1f}%" for v in (z.model_wape_pct, z.average_14_nights_wape_pct, z.last_week_wape_pct)]
+                        + [f"{z.inside_95_range_pct:.0f}%"]
+                        for z in F["city_errors"].itertuples()
+                    ],
+                    [45, 28, 32, 32, 32],
+                ),
+                Spacer(1, 4),
                 P(
                     f"Model: {m['model']}, chosen on validation folds that end before the final 14-night holdout. Holdout error (WAPE) is {m['holdout_total_wape']:.1f}% for the total and {m['holdout_city_wape']:.1f}% by city; repeating last week gives {m['naive_total_wape']:.1f}%, "
-                    f"and a plain 14-night average does about as well as the model. The 95% ranges covered {m['coverage95']:.0f}% of holdout points. There is no reliable weekday pattern (p = {m['weekday_p']:.2f}). The forecast assumes free delivery continues. Volume alone will not reach break-even."
+                    f"and a plain 14-night average does about as well as the model. The 95% ranges covered {m['coverage95']:.0f}% of holdout points. There is no reliable weekday pattern (p = {m['weekday_p']:.2f}). The forecast assumes free delivery continues; if everyone paid the fee, we would expect about {F['fee']['orders']:,.0f} orders. Volume alone will not reach break-even."
                 ),
             ]
         ),
