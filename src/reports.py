@@ -185,7 +185,7 @@ def cfo_memo(r, S_):
     n, cm, cv = x.loc["night_orders"], x.loc["night_cm1"], x.loc["conversion"]
     loss_gh = (c.loc["Gurugram", "total_cm_now"] + c.loc["Hyderabad", "total_cm_now"]) / p["cm"]
     be, v = S_["break_even_orders_per_store_night"], r["plan"]
-    must = v["orders_must_keep_pct"]
+    must, fee_be = v["orders_must_keep_pct"], c["break_even_orders_no_free"]
     plan = ue.simulate(r["policy_base"], r["grid"], r["costs"], stores=ue.PLAN_STORES).set_index("city")["cm"]
     P = lambda txt, st="p": Paragraph(txt, S[st])
     rows = [
@@ -237,12 +237,12 @@ def cfo_memo(r, S_):
         P(
             f"<b>Decision: modify it. Do not expand, and do not shut it everywhere.</b> End free night delivery now. Keep Bengaluru, keep Mumbai on a four-week review, and cut Gurugram and Hyderabad "
             f"from four night stores to two. As run today, nights lost <b>{inr(-p['cm'], 0)}</b> in eight weeks: {inr(p['cm_per_order'])} per order, against {inr(a[6]['day'])} by day. "
-            f"Over the same eight weeks the plan would have made about <b>{inr(v['plan'], 0)}</b>."
+            f"Over the same eight weeks the plan would have made about <b>{inr(v['plan'], 0)}</b>, but only if night customers in Gurugram and Hyderabad all move to the stores left open, which is untested."
         ),
         P("Three strongest pieces of evidence", "h"),
         P(
             f"<b>1. Too few orders per store, not a bad order.</b> A night order earns {inr(S_['night_cm1_per_order'])} after rider and packaging. But each store costs ₹2,300 a night and gets {S_['orders_per_store_night']:.1f} orders, "
-            f"so store cost is {inr(S_['night_store_cost_per_order'])} per order. Break-even needs about {be:.0f} orders per store per night."
+            f"so store cost is {inr(S_['night_store_cost_per_order'])} per order. Break-even is about {be:.0f} orders per store per night as run today. Charging everyone the ₹25 fee lowers it to {fee_be.min():.0f} to {fee_be.max():.0f}, depending on the city."
         ),
         P(
             f"<b>2. Free delivery loses money.</b> In the randomised test it raised night orders per user by {n.lift_pct:.1f}% (95% CI {n.lift_ci_low:.1f}% to {n.lift_ci_high:.1f}%), but cut night contribution by "
@@ -278,7 +278,7 @@ def cfo_memo(r, S_):
         P("Next steps and conditions", "h"),
         P(
             "<b>Now:</b> restore the ₹25 night fee for all users, and keep a small random group on free delivery to measure what happens when it ends. <b>Within 4 weeks:</b> run Gurugram and Hyderabad on two night stores each and track orders per store. "
-            f"<b>Expand a city</b> only if it holds at least {c['break_even_orders_no_free'].max():.0f} orders per store-night at full fee for 4 weeks, with margin still positive after refunds. "
+            f"<b>Expand a city</b> only if it holds at least {fee_be.max():.0f} orders per store-night (the highest city break-even with the fee) for 4 weeks, with margin still positive after refunds. "
             "<b>Pause a city</b> if it stays below that level after consolidation for 4 weeks."
         ),
     ]
