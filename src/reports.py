@@ -1,5 +1,6 @@
 """Builds the CFO memo, data quality report and business analysis. Every figure comes from the pipeline results, so reports cannot drift from the numbers."""
 
+import copy
 import io
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -106,8 +107,12 @@ def fig(draw, w=170, h=62, cols=1):
     return Image(b, w * mm, h * mm)
 
 
+STORIES = {}  # each report's content, kept so the submission report can reuse it unchanged
+
+
 def doc(path, story, title, margin=18):
     pages = []
+    STORIES[Path(path).stem] = copy.deepcopy(story)  # building a PDF alters its tables
 
     def foot(c, d):
         c.setFont("Body", 6.5)
@@ -588,3 +593,6 @@ def build(r, answers, checks, summary):
     cfo_memo(r, summary)
     data_quality(r)
     business_analysis(r, answers, checks, summary)
+    parts = [STORIES[k] for k in ("cfo_memo", "business_analysis", "data_quality_report")]
+    story = parts[0] + [PageBreak()] + parts[1] + [PageBreak()] + parts[2]
+    doc(C.REPORTS / "night_owl_report.pdf", story, "Zippto Night Owl: CFO memo, 12 answers and data quality", 16)
