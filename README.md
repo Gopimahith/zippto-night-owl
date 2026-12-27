@@ -8,11 +8,11 @@ India AI Open, Round 2, Data Analyst (Build).
 
 **Decision: modify it.** End free night delivery, keep Bengaluru, keep Mumbai on a four-week review, and cut Gurugram and Hyderabad from four night stores to two.
 
-**What that is worth:** about **+₹147,171** over the same eight weeks (95% range from sampling alone ₹90,944 to ₹203,398), or ₹69,179 after lost margin on refunds.
+**What that is worth:** about **+₹147,171** over the same eight weeks (95% range from sampling alone ₹90,944 to ₹203,398), or ₹69,179 after lost margin on refunds. This assumes night customers in Gurugram and Hyderabad all move to the stores left open, which is untested.
 
 | Why | Evidence |
 |---|---|
-| Too few orders per store | A night order earns ₹48.71 before store cost. Each store costs ₹2,300 a night and gets 32.7 orders. Break-even is about 47. |
+| Too few orders per store | A night order earns ₹48.71 before store cost. Each store costs ₹2,300 a night and gets 32.7 orders. Break-even is about 47 as run today, and 36 to 38 by city once everyone pays the ₹25 fee. |
 | Free delivery loses money | It raised night orders per user by 14.9% (95% CI 10.1% to 19.5%) but cut night contribution by ₹12.48 per user. Each extra order it produced lost ₹129. |
 | No sign of a lasting habit | The lift fell from 32% in the first two weeks to 4% in the last two, while delivery was still free. |
 
