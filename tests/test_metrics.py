@@ -158,6 +158,11 @@ def test_readme_matches_the_results(R):
     v = R["plan"]
     for n in [-R["night_pnl"]["cm"], v["plan"], v["ci_low"], v["ci_high"], v["plan_after_refunds"], v["pause_instead"]]:
         assert f"₹{n:,.0f}" in text, f"₹{n:,.0f} is not in the README"
+    z = R["store_plan"]
+    both = z["views"].set_index("view").loc["Refund margin and day orders together"]
+    for n in [*z["totals"]["profit"], *z["totals"]["profit_after_refunds"], both["plan"], both["improvement"]]:
+        assert f"₹{abs(n):,.0f}" in text, f"₹{n:,.0f} is not in the README"
+    assert f"{R['fc']['fee']['orders']:,.0f}" in text
 
 
 def test_experiment_keeps_users_with_no_orders(R):
@@ -178,6 +183,60 @@ def test_forecast_shape_and_order(R):
         & (f["forecast"] <= f["hi80"])
         & (f["hi80"] <= f["hi95"])
     ).all()
+
+
+def test_plan_retention_matches_the_simulator(R):
+    z, plan = R["store_plan"], R["plan"]
+    t = z["totals"].set_index("kept_pct")
+    assert list(t.index) == [70, 75, 80, 85, 90, 95, 100]
+    assert t.loc[100, "profit"] == pytest.approx(plan["plan"]) and t.loc[100, "lost_orders"] == pytest.approx(0)
+    assert t.loc[100, "profit_low"] == pytest.approx(plan["ci_low"]) and t["profit"].is_monotonic_increasing
+    assert t.loc[100, "profit_after_refunds"] == pytest.approx(plan["plan_after_refunds"])
+    k = z["limits"]["beats_pausing_pct"] / 100  # at the switch point both choices earn the same
+    at = ue.simulate(R["policy_base"], R["grid"], R["costs"], stores=ue.PLAN_STORES, kept=k)["cm"].sum()
+    assert at == pytest.approx(plan["pause_instead"])
+
+
+def test_forecast_city_errors_match_the_headline(R):
+    e = R["fc"]["city_errors"].set_index("city")
+    assert e.loc["All cities", "model_wape_pct"] == pytest.approx(R["fc"]["meta"]["holdout_total_wape"])
+    assert e.loc["All cities", "last_week_wape_pct"] == pytest.approx(R["fc"]["meta"]["naive_total_wape"])
+
+
+def test_followup_design_uses_every_customer_once(R):
+    d = R["followup"]
+    assert d["free_users"] + d["paid_users"] == 42000 and (d["table"]["smallest_detectable"] > 0).all()
+
+
+def test_standalone_audit_shares_no_code_and_catches_a_wrong_number(tmp_path, monkeypatch):
+    import ast
+    import json
+    import runpy
+
+    path = ROOT / "checks" / "independent_check.py"
+    nodes = list(ast.walk(ast.parse(path.read_text(encoding="utf-8"))))
+    used = {a.name for n in nodes if isinstance(n, ast.Import) for a in n.names}
+    used |= {n.module for n in nodes if isinstance(n, ast.ImportFrom)}
+    assert {m.split(".")[0] for m in used} <= sys.stdlib_module_names, used  # standard library only
+    wrong = json.loads((C.OUTPUTS / "summary.json").read_text(encoding="utf-8"))
+    wrong["answers"]["1"] += 1
+    (tmp_path / "summary.json").write_text(json.dumps(wrong), encoding="utf-8")
+    audit = runpy.run_path(str(path))["audit"]
+    monkeypatch.setitem(audit.__globals__, "OUT", tmp_path)
+    failed = [r["claim"] for r in audit()[0] if not r["passed"]]
+    assert failed == ["Delivered orders after cleaning"]
+
+
+def test_presentation_and_jury_answers_match_the_results(R):
+    from pptx import Presentation
+
+    slides = Presentation(ROOT / "reports" / "jury_presentation.pptx").slides
+    text = " ".join(s.text_frame.text for x in slides for s in x.shapes if s.has_text_frame)
+    assert len(slides) == 6 and all(x.notes_slide.notes_text_frame.text for x in slides)
+    qa = (ROOT / "reports" / "jury_qa.md").read_text(encoding="utf-8")
+    for n in [R["plan"]["plan"], R["plan"]["pause_instead"]]:
+        assert f"₹{n:,.0f}" in text
+    assert f"₹{R['plan']['plan_after_refunds']:,.0f}" in qa and "nan" not in qa.lower().split()
 
 
 @pytest.mark.parametrize(
@@ -210,6 +269,24 @@ def test_assistant_repeat_rate_matches_pandas(R, con):
     assert top in assistant.ask(con, "Which city has the highest repeat rate?", R)["text"]
 
 
+def dashboard(page):
+    from streamlit.testing.v1 import AppTest
+
+    src = (ROOT / "dashboard" / "app.py").read_text(encoding="utf-8")
+    head, _ = src.split("PAGES = [")
+    head = head.replace("Path(__file__).resolve().parents[1]", f"Path({str(ROOT)!r})")
+    return AppTest.from_string(head + f"\n{page}()\n", default_timeout=240).run()
+
+
+def test_simulator_page_reacts_when_customers_leave(R):
+    at = dashboard("simulator")
+    at.slider(key="sim_kept").set_value(70).run()
+    assert not at.exception, at.exception
+    t = R["store_plan"]["totals"].set_index("kept_pct").loc[70]
+    cards = " ".join(m.value for m in at.markdown)
+    assert bm.inr(t["profit"], 0) in cards and f"{t['lost_orders']:,.0f}" in cards
+
+
 @pytest.mark.parametrize(
     "page",
     [
@@ -225,10 +302,5 @@ def test_assistant_repeat_rate_matches_pandas(R, con):
     ],
 )
 def test_dashboard_page_renders(page):
-    from streamlit.testing.v1 import AppTest
-
-    src = (ROOT / "dashboard" / "app.py").read_text(encoding="utf-8")
-    head, _ = src.split("PAGES = [")
-    head = head.replace("Path(__file__).resolve().parents[1]", f"Path({str(ROOT)!r})")
-    at = AppTest.from_string(head + f"\n{page}()\n", default_timeout=240).run()
+    at = dashboard(page)
     assert not at.exception, at.exception
