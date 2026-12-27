@@ -20,7 +20,7 @@ India AI Open, Round 2, Data Analyst (Build).
 
 ![Dashboard overview](docs/dashboard.png)
 
-**Start here:** [CFO memo](reports/cfo_memo.pdf) (one page) · [Business analysis](reports/business_analysis.pdf) · [Five-minute presentation](reports/jury_presentation.pptx) · [Jury Q&A](reports/jury_qa.md)
+**Start here:** [Full report](reports/night_owl_report.pdf) (CFO memo, the 12 answers, experiment, forecast and data quality in one PDF) · [CFO memo](reports/cfo_memo.pdf) (one page) · [Business analysis](reports/business_analysis.pdf) · [Five-minute presentation](reports/jury_presentation.pptx) · [Jury Q&A](reports/jury_qa.md)
 
 **The detail:** [Experiment report](reports/experiment_report.pdf) · [Store plan report](reports/store_plan_report.pdf) · [Independent validation](reports/independent_validation_report.pdf) · [Data quality report](reports/data_quality_report.pdf) · [AI judgment](reports/ai_judgment.md) · [Notebook](notebooks/zippto_analysis.ipynb) · [Change log](CHANGELOG.md)
 

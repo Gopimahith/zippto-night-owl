@@ -19,6 +19,8 @@ Another AI agent reviewed the project and suggested ten improvements. Each was c
 | 9. Engineering | Pipeline, tests and GitHub Actions | Two internal checks and six tests. The pipeline now also stops if the standalone audit fails |
 | 10. Jury preparation | Three answers in the README | [Five-minute presentation](reports/jury_presentation.pptx) with speaker notes, and [26 questions and answers](reports/jury_qa.md) |
 
+For submission, the CFO memo, business analysis and data quality report are also combined in one PDF: [full report](reports/night_owl_report.pdf).
+
 ### What the new work found
 
 - The plan beats closing Gurugram and Hyderabad at night only if they keep at least 87% of their night orders.
