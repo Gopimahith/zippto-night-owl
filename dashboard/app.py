@@ -315,13 +315,38 @@ def overview():
     need(D)
     p, x, plan = R["night_pnl"], R["experiment"].set_index("metric"), R["plan"]
     st.markdown(
-        f"""<div class="verdict"><b class="h">Losing {inr(-p["cm_per_order"])} per night order. Fixable: about {inr(plan["plan"], 0)} profit under our plan.</b>
+        f"""<div class="verdict"><b class="h">Losing {inr(-p["cm_per_order"])} per night order. Change it; do not expand it or shut it everywhere.</b>
     Each night order earns {inr(p["cm1"] / p["orders"])} before store costs, but keeping the stores open costs {inr(p["store_cost"] / p["orders"])} per order. Free delivery raised night orders
     by {x.loc["night_orders", "lift_pct"]:.1f}%, yet that gain faded to nothing by week 16 and cost more than it earned.
-    <b>Decision:</b> charge the fee, keep Bengaluru, review Mumbai in four weeks, and cut Gurugram and Hyderabad from four night stores to two. That turns {inr(plan["today"], 0)} into about {inr(plan["plan"], 0)}
-    if customers move to the stores that stay open.<br><span style="color:#666;font-size:.82rem">Whole programme, 28 Sep to 22 Nov 2026. Not affected by filters.</span></div>""",
+    <br><b>Decision:</b> charge the ₹25 fee, keep Bengaluru, review Mumbai in four weeks, and cut Gurugram and Hyderabad from four night stores to two.<br><span style="color:#666;font-size:.82rem">Whole programme, 28 Sep to 22 Nov 2026. Not affected by filters.</span></div>""",
         unsafe_allow_html=True,
     )
+    P_ = R["store_plan"]
+    two = P_["retention"].query("kept_pct == 100")
+    two = two[two["city"].isin(list(ue.PLAN_STORES))]
+    on_time_two = (two["on_time_pct"] * two["orders"]).sum() / two["orders"].sum()
+    on_time_now = sum(P_["quality"]["by_city"][c] for c in ue.PLAN_STORES) / len(ue.PLAN_STORES)
+    kpis(
+        [
+            ("Night result today", inr(plan["today"], 0), "8 weeks, measured", True),
+            (
+                "With our plan",
+                "+" + inr(plan["plan"], 0),
+                f"if all customers stay; {inr(plan['plan_after_refunds'], 0)} after refund margin",
+            ),
+            (
+                "Orders two cities must keep",
+                f"{P_['limits']['beats_pausing_pct']:.0f}%",
+                "untested; below this, close both at night",
+            ),
+            (
+                "On time in those two cities",
+                pct(on_time_two),
+                f"today {pct(on_time_now)}; estimate, longer trips not included",
+            ),
+        ]
+    )
+    st.subheader("In the current filters")
     kpis(
         [
             ("Delivered orders", f"{len(D):,}", "in current filters"),
@@ -388,7 +413,7 @@ def overview():
     )
     st.subheader("The 12 answers")
     st.caption(
-        "Fixed to the definitions in the brief. Not affected by filters. Each was computed three independent ways."
+        "Fixed to the definitions in the brief. Not affected by filters. Each was calculated three separate ways, and a standalone program rechecked the main ones from the raw files."
     )
     t = bm.answer_table(R["py"], R["queries"], ORD, GRIDN)
     st.dataframe(t, hide_index=True, width="stretch", height=460)
@@ -659,6 +684,24 @@ def simulator():
             ("Night stores open", f"{sum(stores.values())}", "of 16 today"),
         ]
     )
+    est = on_time_estimate(z)
+    kpis(
+        [
+            (
+                "Orders lost to closures",
+                f"{run(stores=FULL)['orders'].sum() - orders:,.0f}",
+                "compared with the same fee and all 16 stores",
+            ),
+            (
+                "On time, estimated",
+                val(est["now"], pct),
+                f"{val(est['low'], pct)} to {val(est['high'], pct)}; today {pct(est['today'])}",
+            ),
+        ]
+    )
+    st.caption(
+        "The on-time estimate only reflects busier stores. It leaves out longer trips after a store closes, which the data cannot show, so the real figure could be lower."
+    )
     f = go.Figure()
     for name, t, k in [("Today", now, "#9c9c9c"), ("Your plan", z, NIGHT)]:
         f.add_bar(
@@ -698,6 +741,112 @@ def simulator():
             )
     if limits:
         st.markdown("On fewer stores, " + "; ".join(limits) + ".")
+    st.divider()
+    st.subheader("How many customers must stay?")
+    st.markdown(
+        "**This is the biggest assumption in our plan, and it is untested.** No store has been closed, so nobody knows how many customers would move to the stores left open. "
+        "This section is fixed to our plan: everyone pays ₹25, and Gurugram and Hyderabad run two night stores each."
+    )
+    P_, tot, lim = R["store_plan"], R["store_plan"]["totals"], R["store_plan"]["limits"]
+    f = go.Figure()
+    f.add_scatter(
+        x=list(tot["kept_pct"]) + list(tot["kept_pct"])[::-1],
+        y=list(tot["profit_high"]) + list(tot["profit_low"])[::-1],
+        fill="toself",
+        fillcolor="rgba(37,125,224,.13)",
+        mode="lines",
+        line_width=0,
+        name="95% range (sampling only)",
+        hoverinfo="skip",
+    )
+    f.add_scatter(
+        x=tot["kept_pct"],
+        y=tot["profit"],
+        mode="lines+markers",
+        line=dict(color=NIGHT, width=2),
+        marker_size=8,
+        name="Our plan",
+        customdata=[inr(i, 0) for i in tot["profit"]],
+        hovertemplate="%{customdata}",
+    )
+    f.add_scatter(
+        x=tot["kept_pct"],
+        y=[R["plan"]["pause_instead"]] * len(tot),
+        mode="lines",
+        line=dict(color=MUTED, width=2, dash="dash"),
+        name="Close both cities at night instead",
+        customdata=[inr(R["plan"]["pause_instead"], 0)] * len(tot),
+        hovertemplate="%{customdata}",
+    )
+    show(
+        style(
+            f, "Night result over 8 weeks, all cities", x="Night orders kept in the two cities", prefix="₹", h=360
+        ).update_xaxes(ticksuffix="%"),
+        round_df(tot, 1),
+    )
+    st.markdown(
+        f"Above **{lim['beats_pausing_pct']:.0f}%** the plan beats closing both cities at night. Below **{lim['programme_zero_pct']:.0f}%** the whole night service loses money again."
+    )
+    pick = st.segmented_control("City", list(ue.PLAN_STORES), default="Gurugram", key="ret_city") or "Gurugram"
+    t = P_["retention"][P_["retention"]["city"] == pick].copy()
+    whole = ["orders", "lost_orders", "contribution_before_stores", "store_cost", "profit", "profit_after_refunds"]
+    t[whole] = t[whole].round(0).astype(int)
+    st.dataframe(
+        pretty(
+            round_df(
+                t[
+                    [
+                        "kept_pct",
+                        "orders",
+                        "lost_orders",
+                        "contribution_before_stores",
+                        "store_cost",
+                        "profit",
+                        "profit_after_refunds",
+                        "on_time_pct",
+                        "on_time_low",
+                        "on_time_high",
+                    ]
+                ],
+                1,
+            )
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+    st.subheader("Does the plan survive stricter accounting?")
+    w = P_["views"]
+    show(
+        bars(
+            w,
+            "view",
+            "plan",
+            "Our plan's result under each view",
+            lambda v: inr(v, 0),
+            sign=True,
+            horizontal=True,
+            prefix="₹",
+            h=360,
+        ).update_xaxes(range=[w["plan"].min() * 1.35, w["plan"].max() * 1.35]),
+        round_df(w, 0),
+    )
+    st.caption(
+        f"The first bar follows the cost sheet. The others are sensitivities, not measurements. In each of them the plan is at least {inr(w['improvement'].min(), 0)} better than today."
+    )
+
+
+def on_time_estimate(z):
+    """Order-weighted on-time rate at the new store load, with its 95% range. Longer trips are not included."""
+    q, z = R["store_plan"]["quality"], z[z["orders"] > 0]
+    today = ue.simulate(R["policy_base"], GRIDN, R["costs"], "today").set_index("city")
+    base = sum(q["by_city"][c] * today.loc[c, "orders"] for c in C.CITIES) / today["orders"].sum()
+    if z.empty:
+        return dict(now=None, low=None, high=None, today=base)
+    more = z["orders_per_store_night"].to_numpy() - today.loc[z["city"], "orders_per_store_night"].to_numpy()
+    level = z["city"].map(q["by_city"]).to_numpy()
+    mean = lambda k: float(((level + q[k] * more) * z["orders"].to_numpy()).sum() / z["orders"].sum())
+    a, b = mean("slope_low"), mean("slope_high")
+    return dict(now=mean("slope"), low=min(a, b), high=max(a, b), today=base)
 
 
 def experiment_page():
@@ -816,6 +965,30 @@ def experiment_page():
     a, b = st.columns(2)
     a.dataframe(pretty(round_df(R["randomisation"], 4)), hide_index=True, width="stretch")
     b.dataframe(pretty(round_df(R["adjusted"].drop(columns="metric"), 4)), hide_index=True, width="stretch")
+    st.subheader("Is it worth it?")
+    X_ = R["experiment"].set_index("metric")["abs_diff"]
+    st.markdown(
+        f"Statistically significant means an effect is probably real. It does not mean it is good for the business. The extra night orders are real, and each one lost **{inr(-X_['night_cm1'] / X_['night_orders'], 0)}**. "
+        f"The reverse is also possible: the gain in day contribution is not proven (p = {R['store_plan']['day']['p']:.2f}, or {R['store_plan']['day']['p_adjusted']:.2f} after adjustment), but it could be worth about {inr(-R['store_plan']['day']['value'], 0)} over eight weeks, so we want to test it."
+    )
+    q = R["store_plan"]["quality"]
+    st.markdown(
+        f"**Shared stores and riders.** Both groups use the same ones, so each can affect the other. We found no sign that they did: {q['by_group']['free_delivery']:.1f}% of free orders and {q['by_group']['control']:.1f}% of control orders arrived on time. That is reassuring, not proof."
+    )
+    st.subheader("Proposed next test")
+    d = R["followup"]
+    st.info(
+        f"**This test has not been run.** For four weeks, a random {d['free_users']:,} customers keep free night delivery and {d['paid_users']:,} pay ₹25. "
+        f"It would show whether a habit remains after free delivery ends, and whether paying customers order less by day. Keeping that group free would cost about {inr(d['cost_of_free_group'], 0)}. The full design is in the experiment report.",
+        icon="🧪",
+    )
+    t = (
+        d["table"]
+        .query("free_share_pct == 20")[["label", "paid_mean", "smallest_detectable", "smallest_detectable_pct"]]
+        .rename(columns={"label": "outcome", "paid_mean": "paying customers now"})
+    )
+    st.dataframe(pretty(round_df(t, 3)), hide_index=True, width="stretch")
+    st.caption("Smallest difference the test could reliably detect (80% power), based on the last 28 nights.")
 
 
 def customers():
@@ -891,11 +1064,16 @@ def forecast_page():
             (
                 "Holdout error (WAPE)",
                 pct(m["holdout_total_wape"]),
-                f"all cities, 14 nights; last-week rule {m['naive_total_wape']:.1f}%",
+                f"all cities; 14-night average {F['city_errors'].iloc[-1]['average_14_nights_wape_pct']:.1f}%, last week {m['naive_total_wape']:.1f}%",
             ),
             ("95% interval coverage", pct(m["coverage95"]), "of holdout points"),
         ]
     )
+    if pick == "All cities":
+        z = F["fee"]
+        st.markdown(
+            f"**If everyone paid the ₹25 fee**, we would expect about {z['orders']:,.0f} orders ({z['change_pct']:.1f}%), based on how the paying group behaved over the last 28 nights. Closing stores is not included."
+        )
 
     def fan(h, f, title):
         g = go.Figure()
@@ -943,6 +1121,22 @@ def forecast_page():
     show(
         fan(h[h["date"] >= "2026-10-26"], bt, f"{pick}: actual versus predicted on the 14 held-out nights"),
         round_df(bt, 1),
+    )
+    st.subheader("Is the model better than a simple rule?")
+    st.markdown(
+        "Not clearly. On the 14 nights we held back, a plain 14-night average did as well as the model. We use the model because it also gives a range."
+    )
+    st.dataframe(
+        pretty(round_df(F["city_errors"], 1)).rename(
+            columns={
+                "Model wape %": "Model error %",
+                "Average 14 nights wape %": "14-night average error %",
+                "Last week wape %": "Repeat last week error %",
+                "Inside 95 range %": "Nights inside 95% range %",
+            }
+        ),
+        hide_index=True,
+        width="stretch",
     )
     st.subheader("Model choice")
     st.markdown(
@@ -1008,6 +1202,13 @@ def quality():
     f.update_yaxes(range=[300000, 345000])
     show(style(f, "From raw rows to clean orders (axis starts at 300,000)", legend=False, hover="closest"))
     st.dataframe(pretty(a), hide_index=True, width="stretch", height=600)
+    st.subheader("Independent checks")
+    chk = pd.read_csv(C.OUTPUTS / "independent_checks.csv").fillna("")
+    st.markdown(
+        f"**{int(chk['passed'].sum())} of {len(chk)} pass.** `checks/independent_check.py` reads the raw files and shares no code with this project. SOURCE checks are facts in the raw data that support a cleaning rule. RECALC checks work out a published number again. "
+        "The same AI wrote both programs, so a person still needs to confirm the definitions."
+    )
+    st.dataframe(pretty(chk), hide_index=True, width="stretch")
     st.subheader("Raw city spellings")
     st.dataframe(
         stg.groupby(["city", "city_raw"])
@@ -1044,14 +1245,17 @@ def chat():
 
 
 PAGES = [
-    (overview, "Executive overview", "📊"),
-    (night_day, "Night vs day", "🌙"),
-    (city_page, "City profitability", "🏙️"),
-    (simulator, "Decision simulator", "🎛️"),
-    (experiment_page, "Experiment", "🧪"),
-    (customers, "Customers", "👥"),
-    (forecast_page, "Forecast", "📈"),
-    (quality, "Data quality", "🧹"),
-    (chat, "Ask the data", "💬"),
+    (overview, "Executive overview", "📊", "Decide"),
+    (simulator, "Decision simulator", "🎛️", "Decide"),
+    (night_day, "Night vs day", "🌙", "Evidence"),
+    (city_page, "City profitability", "🏙️", "Evidence"),
+    (experiment_page, "Experiment", "🧪", "Evidence"),
+    (customers, "Customers", "👥", "Evidence"),
+    (forecast_page, "Forecast", "📈", "Evidence"),
+    (quality, "Data quality", "🧹", "Check"),
+    (chat, "Ask the data", "💬", "Check"),
 ]
-st.navigation([st.Page(f, title=t, icon=i, url_path=f.__name__, default=f is overview) for f, t, i in PAGES]).run()
+menu = {}
+for f, t, i, section in PAGES:
+    menu.setdefault(section, []).append(st.Page(f, title=t, icon=i, url_path=f.__name__, default=f is overview))
+st.navigation(menu).run()
